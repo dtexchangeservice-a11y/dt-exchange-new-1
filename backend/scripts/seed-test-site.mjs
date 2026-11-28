@@ -73,6 +73,11 @@ export function assertTestSeed(s = process.env) {
 // Steps retain their results so reruns never reset passwords, balances or operator actions.
 export async function seedTestSite(app) {
   assertTestSeed();
+  const totpSecret = process.env.TEST_ADMIN_TOTP_SECRET;
+  if (!/^[A-Z2-7]{32}$/.test(totpSecret ?? ""))
+    throw new Error(
+      "Run node scripts/setup-test-authenticator.mjs before starting the local test API",
+    );
   const db = app.get(DatabaseService),
     crypto = app.get(CryptoService);
   const { admin, customer } = testAccounts;
@@ -185,6 +190,37 @@ export async function seedTestSite(app) {
       customer.email
   )
     throw new Error("Test seed identity or encryption keys changed");
+  await db.transaction(async (tx) => {
+    const row = (
+      await tx.query(
+        "SELECT totp_secret_ciphertext FROM admin_users WHERE id=$1 FOR UPDATE",
+        [admin.id],
+      )
+    ).rows[0];
+    if (!row) throw new Error("Local test administrator missing");
+    if (row.totp_secret_ciphertext) {
+      if (
+        crypto.decrypt(row.totp_secret_ciphertext, "admin-totp:" + admin.id) !==
+        totpSecret
+      )
+        throw new Error(
+          "Local authenticator configuration does not match existing enrollment",
+        );
+      return;
+    }
+    await tx.query(
+      "UPDATE admin_users SET totp_secret_ciphertext=$2 WHERE id=$1",
+      [admin.id, crypto.encrypt(totpSecret, "admin-totp:" + admin.id)],
+    );
+    await tx.query(
+      "UPDATE admin_sessions SET revoked_at=now() WHERE admin_user_id=$1 AND revoked_at IS NULL",
+      [admin.id],
+    );
+    await tx.query(
+      "INSERT INTO audit_logs(actor_type,actor_id,action,entity_type,entity_id,request_id,sanitized_changes) VALUES('service','local-test-seed','test.admin.totp_enrolled','admin',$1,gen_random_uuid(),'{\"simulation\":true}')",
+      [admin.id],
+    );
+  });
   async function step(name, fn) {
     const key = "local_test_seed_v1." + name;
     const prior = (
@@ -355,18 +391,16 @@ export async function seedTestSite(app) {
     });
   });
   await step("support", () =>
-    app
-      .get(SupportService)
-      .create(
-        customer.id,
-        {
-          category: "TECHNICAL_ISSUE",
-          subject: "LOCAL TEST: help exploring the site",
-          message:
-            "This is a synthetic support ticket. Please test the admin reply workflow.",
-        },
-        "71000000-0000-4000-8000-000000000013",
-      ),
+    app.get(SupportService).create(
+      customer.id,
+      {
+        category: "TECHNICAL_ISSUE",
+        subject: "LOCAL TEST: help exploring the site",
+        message:
+          "This is a synthetic support ticket. Please test the admin reply workflow.",
+      },
+      "71000000-0000-4000-8000-000000000013",
+    ),
   );
   return { admin: admin.email, customer: customer.email, simulation: true };
 }

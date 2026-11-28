@@ -7,6 +7,7 @@ const keys = generateKeyPairSync("rsa", {
   publicKeyEncoding: { type: "spki", format: "pem" },
 });
 Object.assign(process.env, {
+  TEST_ADMIN_TOTP_SECRET: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
   NODE_ENV: "test",
   APP_ENV: "development",
   DEPLOYMENT_ENV: "development",
@@ -88,11 +89,35 @@ test("seed supports real HTTP logins and ledger-backed workflows; repeat preserv
       });
       return { status: r.status, data: await r.json() };
     }
+    const { totp } = await import("../dist/modules/admin/admin.module.js");
+    const code = totp(
+      process.env.TEST_ADMIN_TOTP_SECRET,
+      Math.floor(Date.now() / 30000),
+    );
+    const credentials = {
+      email: testAccounts.admin.email,
+      password: testAccounts.admin.password,
+    };
+    assert.equal((await call("/admin/login", credentials)).status, 401);
+    assert.equal(
+      (
+        await call("/admin/login", {
+          ...credentials,
+          code: code === "000000" ? "111111" : "000000",
+        })
+      ).status,
+      401,
+    );
     const admin = await call("/admin/login", {
       email: testAccounts.admin.email,
       password: testAccounts.admin.password,
+      code,
     });
     assert.equal(admin.status, 201, JSON.stringify(admin.data));
+    assert.equal(
+      (await call("/admin/login", { ...credentials, code })).status,
+      401,
+    );
     const customer = await call("/auth/login", {
       contact: testAccounts.customer.email,
       password: testAccounts.customer.password,
@@ -140,7 +165,22 @@ test("seed supports real HTTP logins and ledger-backed workflows; repeat preserv
     const before = (
       await db.query("SELECT count(*)::int n FROM ledger_journals")
     ).rows[0].n;
+    const enrollment = (
+      await db.query(
+        "SELECT totp_secret_ciphertext,last_totp_step FROM admin_users WHERE id=$1",
+        [testAccounts.admin.id],
+      )
+    ).rows[0];
     await seedTestSite(app);
+    assert.deepEqual(
+      (
+        await db.query(
+          "SELECT totp_secret_ciphertext,last_totp_step FROM admin_users WHERE id=$1",
+          [testAccounts.admin.id],
+        )
+      ).rows[0],
+      enrollment,
+    );
     assert.equal(
       (await db.query("SELECT count(*)::int n FROM ledger_journals")).rows[0].n,
       before,

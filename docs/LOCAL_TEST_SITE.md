@@ -7,6 +7,7 @@ From the repository root, with Node 24 and npm:
 ```sh
 npm ci
 npm run test:site:setup
+node scripts/setup-test-authenticator.mjs
 npm run test:site:api
 ```
 
@@ -38,7 +39,8 @@ Setup creates `.env.test-site` once and refuses to overwrite it. The API applies
 - Public website: http://127.0.0.1:3000/site
 - API: http://127.0.0.1:4000/api/v1
 - Customer mobile number: `+919000000001`. Use the customer login in Flutter or `POST /auth/login` with `contact`, `password`, and `deviceId`; the Next.js site is the website/admin, not a customer wallet web client.
-- No TOTP is enrolled for this local admin. Sensitive actions require a recent login; sign in again if prompted. Production MFA requirements remain enforced.
+- Admin login requires a six-digit authenticator code. Run `node scripts/setup-test-authenticator.mjs`, then scan `.data/test-admin-authenticator.png` in Google Authenticator, Microsoft Authenticator, or another TOTP app. Select the account named **DT Exchange Local Test: admin@example.test**. Codes change every 30 seconds; a successfully used code cannot be reused. For sensitive actions, use a fresh code or sign in again when requested.
+- Existing test databases enroll on the next API restart. Enrollment revokes older admin sessions. The secret stays in the ignored `.env.test-site` and is encrypted in the database; the QR image is also ignored. Re-running setup preserves the existing secret and generates the same enrollment QR. Do not replace the secret to reset an existing enrollment.
 - Development OTP responses include `developmentOtp`; no SMS is sent.
 
 ## Fixtures

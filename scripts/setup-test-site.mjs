@@ -7,6 +7,10 @@ const keys = generateKeyPairSync("rsa", {
   publicKeyEncoding: { type: "spki", format: "pem" },
 });
 const values = {
+  TEST_ADMIN_TOTP_SECRET: Array.from(
+    randomBytes(32),
+    (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[b & 31],
+  ).join(""),
   NODE_ENV: "development",
   APP_ENV: "development",
   DEPLOYMENT_ENV: "development",
