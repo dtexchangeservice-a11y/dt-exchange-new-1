@@ -10,6 +10,10 @@
     "node": ">=24.15 <25"
   },
   "scripts": {
+    "test:site:setup": "node scripts/setup-test-site.mjs",
+    "test:site:api": "node node_modules/typescript/bin/tsc -p backend/tsconfig.json && node --env-file=.env.test-site backend/scripts/start-test-site.mjs",
+    "test:site:admin": "node scripts/start-test-admin.mjs",
+    "db:seed:test": "node node_modules/typescript/bin/tsc -p backend/tsconfig.json && node --env-file=.env.test-site backend/scripts/seed-test-site.mjs",
     "dev:api": "npm run dev --workspace @dt/backend",
     "dev:admin": "npm run dev --workspace @dt/admin",
     "build": "npm run build --workspaces",

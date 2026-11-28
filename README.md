@@ -1,3 +1,7 @@
+# Local working test site
+
+See [Local test site setup and login credentials](docs/LOCAL_TEST_SITE.md) for a seeded admin, customer, simulated deposits/payouts and a persistent local database. Run `npm run test:site:setup`, then `npm run test:site:api` and `npm run test:site:admin` in separate terminals.
+
 # Mobile UI and Manual Deposit UX refresh
 
 For the current recovered source, completed fixes, test results and outstanding release gates, read [Current handover — 20 October 2026](docs/CURRENT_HANDOVER.md). The phase and release reports below describe historical milestones.
